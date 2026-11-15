@@ -1,0 +1,270 @@
+import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
+import { LANGUAGES, MAX_TEXT_LENGTH, type TargetLanguage } from './config/languages';
+import { cleanText, primeCache, translate, TranslateError, type Translations } from './lib/api';
+import { addEntry, clearHistory, loadHistory, saveHistory, type HistoryEntry } from './lib/history';
+import { compareTexts, diffChars, pairs, similarity } from './lib/similarity';
+import { useVoices } from './lib/speech';
+import { CardSkeleton, LanguageCard } from './components/LanguageCard';
+import { SimilarityBar, SimilarityGauge, similarityColor } from './components/SimilarityGauge';
+import { WordBreakdown } from './components/WordBreakdown';
+import { History } from './components/History';
+
+type State =
+  | { status: 'idle' }
+  | { status: 'loading'; text: string }
+  | { status: 'error'; text: string; message: string }
+  | { status: 'done'; text: string; translations: Translations };
+
+const LANG_PAIRS = pairs(LANGUAGES);
+const pairLabel = ([a, b]: [TargetLanguage, TargetLanguage]) =>
+  `${a.name.split(' ')[0].toLowerCase()} – ${b.name.split(' ')[0].toLowerCase()}`;
+
+const EXAMPLES = ['hola', 'invierno', 'Me llamo Ana y vivo en el norte.'];
+
+export default function App() {
+  const [input, setInput] = useState('');
+  const [state, setState] = useState<State>({ status: 'idle' });
+  const [history, setHistory] = useState<HistoryEntry[]>(() => {
+    const h = loadHistory();
+    h.forEach((e) => primeCache(e.text, e.translations));
+    return h;
+  });
+  const [pairIdx, setPairIdx] = useState(0);
+  const voices = useVoices();
+  const abortRef = useRef<AbortController | null>(null);
+  const inputRef = useRef<HTMLInputElement>(null);
+
+  useEffect(() => saveHistory(history), [history]);
+
+  async function run(raw: string) {
+    const text = cleanText(raw);
+    if (!text) {
+      setState({ status: 'error', text: '', message: 'Escribe una palabra o frase para traducir.' });
+      inputRef.current?.focus();
+      return;
+    }
+    if (Array.from(text).length > MAX_TEXT_LENGTH) {
+      setState({ status: 'error', text, message: `El texto no puede superar los ${MAX_TEXT_LENGTH} caracteres.` });
+      return;
+    }
+    abortRef.current?.abort();
+    const ctrl = new AbortController();
+    abortRef.current = ctrl;
+    setState({ status: 'loading', text });
+    try {
+      const translations = await translate(text, ctrl.signal);
+      if (ctrl.signal.aborted) return;
+      setState({ status: 'done', text, translations });
+      const [a, b] = LANG_PAIRS[0] ?? [];
+      const sim = a && b ? similarity(translations[a.code], translations[b.code]) : 100;
+      setHistory((h) => addEntry(h, { text, translations, similarity: sim, at: Date.now() }));
+    } catch (e) {
+      if ((e as Error).name === 'AbortError') return;
+      const message =
+        e instanceof TranslateError ? e.message : 'Algo ha fallado al traducir. Inténtalo de nuevo.';
+      setState({ status: 'error', text, message });
+    }
+  }
+
+  function onSubmit(e: FormEvent) {
+    e.preventDefault();
+    run(input);
+  }
+
+  function pick(text: string) {
+    setInput(text);
+    run(text);
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  }
+
+  const pair = LANG_PAIRS[Math.min(pairIdx, LANG_PAIRS.length - 1)];
+
+  const result = useMemo(() => {
+    if (state.status !== 'done' || !pair) return null;
+    const [a, b] = pair;
+    const ta = state.translations[a.code] ?? '';
+    const tb = state.translations[b.code] ?? '';
+    return {
+      cmp: compareTexts(ta, tb),
+      diff: diffChars(ta, tb),
+      all: LANG_PAIRS.map(([x, y]) => similarity(state.translations[x.code] ?? '', state.translations[y.code] ?? '')),
+    };
+  }, [state, pair]);
+
+  const count = Array.from(input).length;
+
+  return (
+    <div className="app">
+      <header className="masthead">
+        <h1 className="wordmark">
+          <svg viewBox="0 0 32 32" aria-hidden="true" className="logo">
+            <circle cx="12.5" cy="16" r="7.5" />
+            <circle cx="19.5" cy="16" r="7.5" />
+          </svg>
+          Tvilling
+        </h1>
+        <p className="tagline">
+          Del español {new Intl.ListFormat('es', { type: 'conjunction' }).format(
+            LANGUAGES.map((l) => `al ${l.name.split(' ')[0].toLowerCase()}`),
+          )}, a la vez.
+          ¿Cuánto se parecen?
+        </p>
+      </header>
+
+      <form className="search" onSubmit={onSubmit} role="search">
+        <label htmlFor="q" className="sr-only">
+          Palabra o frase en español
+        </label>
+        <div className="search-box">
+          <input
+            id="q"
+            ref={inputRef}
+            type="text"
+            inputMode="text"
+            autoComplete="off"
+            autoCapitalize="none"
+            spellCheck
+            placeholder="Escribe en español…"
+            value={input}
+            maxLength={MAX_TEXT_LENGTH}
+            onChange={(e) => setInput(e.target.value)}
+            aria-describedby="q-count"
+          />
+          <button type="submit" className="primary" disabled={state.status === 'loading'}>
+            {state.status === 'loading' ? <span className="spinner" aria-hidden="true" /> : null}
+            Traducir
+          </button>
+        </div>
+        <div className="search-meta">
+          {state.status === 'idle' && history.length === 0 ? (
+            <span className="examples">
+              Prueba:{' '}
+              {EXAMPLES.map((ex) => (
+                <button key={ex} type="button" className="chip" onClick={() => pick(ex)}>
+                  {ex}
+                </button>
+              ))}
+            </span>
+          ) : (
+            <span />
+          )}
+          <span id="q-count" className={`count${count > MAX_TEXT_LENGTH * 0.9 ? ' warn' : ''}`}>
+            {count}/{MAX_TEXT_LENGTH}
+          </span>
+        </div>
+      </form>
+
+      <main aria-live="polite" aria-busy={state.status === 'loading'}>
+        {state.status === 'error' && (
+          <div className="alert" role="alert">
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <circle cx="12" cy="12" r="9.5" />
+              <path d="M12 7.5v5.5M12 16.2v.3" />
+            </svg>
+            <div>
+              <p className="alert-title">No se ha podido traducir</p>
+              <p>{state.message}</p>
+            </div>
+            {state.text && (
+              <button type="button" className="ghost" onClick={() => run(state.text)}>
+                Reintentar
+              </button>
+            )}
+          </div>
+        )}
+
+        {state.status === 'loading' && (
+          <section className="results">
+            <p className="source">
+              <span className="source-label">Español</span>
+              <span className="source-text">{state.text}</span>
+            </p>
+            <div className="gauge-skeleton" aria-hidden="true">
+              <span className="skeleton circle" />
+              <span className="skeleton skeleton-line" />
+            </div>
+            <div className="cards" style={{ ['--n' as string]: LANGUAGES.length }}>
+              {LANGUAGES.map((l) => (
+                <CardSkeleton key={l.code} lang={l} />
+              ))}
+            </div>
+            <span className="sr-only">Traduciendo…</span>
+          </section>
+        )}
+
+        {state.status === 'done' && result && pair && (
+          <section className="results is-ready">
+            <p className="source">
+              <span className="source-label">Español</span>
+              <span className="source-text">{state.text}</span>
+            </p>
+
+            <SimilarityGauge value={result.cmp.similarity} label={`Similitud ${pairLabel(pair)}`} />
+
+            {LANG_PAIRS.length > 1 && (
+              <ul className="pairs" aria-label="Similitud por pares">
+                {LANG_PAIRS.map((p, i) => (
+                  <li key={pairLabel(p)}>
+                    <button
+                      type="button"
+                      className={`pair${i === pairIdx ? ' active' : ''}`}
+                      aria-pressed={i === pairIdx}
+                      onClick={() => setPairIdx(i)}
+                    >
+                      <span className="pair-flags" aria-hidden="true">
+                        {p[0].flag}
+                        {p[1].flag}
+                      </span>
+                      <span className="pair-name">{pairLabel(p)}</span>
+                      <SimilarityBar value={result.all[i]} />
+                      <span className="num" style={{ color: similarityColor(result.all[i]) }}>
+                        {result.all[i]}%
+                      </span>
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            )}
+
+            <div className="cards" style={{ ['--n' as string]: LANGUAGES.length }}>
+              {LANGUAGES.map((l) => (
+                <LanguageCard
+                  key={l.code}
+                  lang={l}
+                  text={state.translations[l.code] ?? ''}
+                  segments={
+                    l.code === pair[0].code ? result.diff.a : l.code === pair[1].code ? result.diff.b : undefined
+                  }
+                  voices={voices}
+                />
+              ))}
+            </div>
+
+            <p className="legend">
+              <mark className="diff">abc</mark> letras que cambian entre {pairLabel(pair).replace(' – ', ' y ')}
+            </p>
+
+            {result.cmp.words.length > 0 && <WordBreakdown words={result.cmp.words} a={pair[0]} b={pair[1]} />}
+          </section>
+        )}
+
+        <History
+          entries={history}
+          onPick={pick}
+          onClear={() => {
+            clearHistory();
+            setHistory([]);
+          }}
+        />
+      </main>
+
+      <footer className="foot">
+        Traducciones por{' '}
+        <a href="https://www.deepl.com" target="_blank" rel="noreferrer">
+          DeepL
+        </a>{' '}
+        · Similitud por distancia de Levenshtein
+      </footer>
+    </div>
+  );
+}
