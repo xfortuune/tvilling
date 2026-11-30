@@ -2,6 +2,7 @@
   "name": "tvilling",
   "version": "1.0.0",
   "private": true,
+  "type": "module",
   "description": "Traductor de español a sueco y noruego (bokmål) a la vez, con porcentaje de similitud entre ambas traducciones.",
   "license": "MIT",
   "scripts": {

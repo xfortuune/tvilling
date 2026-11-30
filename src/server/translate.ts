@@ -2,7 +2,8 @@
  * Lógica del endpoint /api/translate, independiente de Vercel para poder
  * probarla con Vitest y reutilizarla en el servidor de desarrollo de Vite.
  */
-import { LANGUAGE_CODES, MAX_TEXT_LENGTH, SOURCE_LANG } from '../config/languages';
+// Extensión .js obligatoria: este módulo lo importa la función de Vercel (ESM en Node).
+import { LANGUAGE_CODES, MAX_TEXT_LENGTH, SOURCE_LANG } from '../config/languages.js';
 
 export const DEEPL_FREE_URL = 'https://api-free.deepl.com/v2/translate';
 export const DEEPL_PRO_URL = 'https://api.deepl.com/v2/translate';

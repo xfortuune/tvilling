@@ -4,7 +4,8 @@
  *
  * La clave de DeepL se lee SOLO de la variable de entorno DEEPL_API_KEY.
  */
-import { handleTranslate } from '../src/server/translate';
+// Extensión .js obligatoria: en Vercel esto se ejecuta como ESM en Node.
+import { handleTranslate } from '../src/server/translate.js';
 
 const json = (status: number, body: unknown) =>
   new Response(JSON.stringify(body), {
