@@ -1,36 +1,41 @@
-import { LANGUAGE_CODES } from '../config/languages';
-
 export type Translations = Record<string, string>;
 
-/** Caché en memoria: misma frase → misma respuesta, sin gastar cuota de DeepL. */
+/**
+ * Caché en memoria por frase y por idioma: si activas un idioma nuevo en Ajustes,
+ * solo se pide a DeepL ese idioma; el resto sale de la caché y no gasta cuota.
+ */
 const cache = new Map<string, Translations>();
 
 export const cleanText = (text: string) => text.trim().replace(/\s+/g, ' ');
-const keyFor = (text: string) => `${LANGUAGE_CODES.join(',')}|${cleanText(text)}`;
 
-export function getCached(text: string): Translations | undefined {
-  return cache.get(keyFor(text));
+/** Traducciones ya conocidas de un texto para los idiomas pedidos (o undefined si falta alguno). */
+export function getCached(text: string, codes: readonly string[]): Translations | undefined {
+  const known = cache.get(cleanText(text));
+  if (!known || !codes.every((c) => typeof known[c] === 'string')) return undefined;
+  return Object.fromEntries(codes.map((c) => [c, known[c]]));
 }
 
-/** Rellena la caché (p. ej. desde el historial guardado). */
+/** Añade traducciones a la caché (p. ej. desde el historial guardado). */
 export function primeCache(text: string, translations: Translations) {
-  if (LANGUAGE_CODES.every((c) => typeof translations[c] === 'string')) {
-    cache.set(keyFor(text), translations);
-  }
+  const key = cleanText(text);
+  const valid = Object.fromEntries(Object.entries(translations).filter(([, v]) => typeof v === 'string'));
+  cache.set(key, { ...cache.get(key), ...valid });
 }
 
 export class TranslateError extends Error {}
 
-export async function translate(text: string, signal?: AbortSignal): Promise<Translations> {
-  const cached = getCached(text);
-  if (cached) return cached;
+export async function translate(text: string, codes: readonly string[], signal?: AbortSignal): Promise<Translations> {
+  const key = cleanText(text);
+  const known = cache.get(key) ?? {};
+  const missing = codes.filter((c) => typeof known[c] !== 'string');
+  if (missing.length === 0) return Object.fromEntries(codes.map((c) => [c, known[c]]));
 
   let res: Response;
   try {
     res = await fetch('/api/translate', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ text: cleanText(text), targets: LANGUAGE_CODES }),
+      body: JSON.stringify({ text: key, targets: missing }),
       signal,
     });
   } catch (e) {
@@ -42,6 +47,7 @@ export async function translate(text: string, signal?: AbortSignal): Promise<Tra
   if (!res.ok || !data?.translations) {
     throw new TranslateError(data?.error ?? `Error inesperado del servidor (${res.status}).`);
   }
-  cache.set(keyFor(text), data.translations);
-  return data.translations as Translations;
+  primeCache(key, data.translations);
+  const all = cache.get(key)!;
+  return Object.fromEntries(codes.map((c) => [c, all[c]]));
 }

@@ -8,9 +8,11 @@ interface Props {
   /** Fragmentos con diff; si falta, se muestra el texto sin resaltar. */
   segments?: Segment[];
   voices: SpeechSynthesisVoice[];
+  /** Idioma principal (referencia de las comparaciones). */
+  main?: boolean;
 }
 
-export function LanguageCard({ lang, text, segments, voices }: Props) {
+export function LanguageCard({ lang, text, segments, voices, main }: Props) {
   const voice = findVoice(voices, lang.voice);
   const tip = voice
     ? `Escuchar en ${lang.name.toLowerCase()}`
@@ -18,13 +20,16 @@ export function LanguageCard({ lang, text, segments, voices }: Props) {
   const long = Array.from(text).length > 60;
 
   return (
-    <article className="card">
+    <article className={`card${main ? ' is-main' : ''}`}>
       <header className="card-head">
         <span className="flag" aria-hidden="true">
           {lang.flag}
         </span>
         <div className="card-lang">
-          <span className="card-name">{lang.name}</span>
+          <span className="card-name">
+            {lang.name}
+            {main && <span className="badge">Principal</span>}
+          </span>
           <span className="card-native">{lang.native}</span>
         </div>
         <span className="speak-wrap" title={tip} data-tip={tip}>

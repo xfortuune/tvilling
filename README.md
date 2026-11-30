@@ -1,6 +1,6 @@
 # Tvilling
 
-**Tvilling** («gemelo» en sueco y noruego) es un traductor de español a **sueco** y **noruego (bokmål)** a la vez, que calcula **cuánto se parecen** las dos traducciones nórdicas. Acepta palabras sueltas y frases.
+**Tvilling** («gemelo» en sueco y noruego) es un traductor de español a **sueco**, **noruego (bokmål)**, **danés** y **finlandés** a la vez, que calcula **cuánto se parece cada uno al sueco**. Acepta palabras sueltas y frases.
 
 | Español   | Sueco  | Noruego | Similitud |
 | --------- | ------ | ------- | --------- |
@@ -40,13 +40,14 @@ Todo vive en [`src/lib/similarity.ts`](src/lib/similarity.ts), un módulo puro c
 
 ## Idiomas
 
-Los idiomas destino están en [`src/config/languages.ts`](src/config/languages.ts) (código DeepL, nombre, bandera y código de voz). La interfaz y el backend se generan a partir de esa lista. Para añadir danés basta con una línea:
+Idiomas disponibles: **sueco** (principal), **noruego bokmål**, **danés** y **finlandés**.
 
-```ts
-{ code: 'DA', name: 'Danés', native: 'dansk', flag: '🇩🇰', voice: 'da-DK' },
-```
+- El **icono de ajustes** (⚙, arriba a la derecha) permite activar o quitar idiomas. La elección se guarda en el navegador.
+- El **sueco es el idioma principal**: siempre está activo, no se puede quitar y todos los demás se comparan con él (sueco – noruego, sueco – danés, sueco – finlandés).
+- Hace falta al menos un idioma además del sueco para poder comparar.
+- La caché guarda cada idioma por separado: si activas un idioma después de traducir, solo se pide a DeepL ese idioma.
 
-Con 3 o más idiomas la app muestra la similitud de **cada par** y puedes elegir qué par resaltar.
+Los idiomas están en [`src/config/languages.ts`](src/config/languages.ts) (código DeepL, nombre, bandera y código de voz). Para añadir otro basta con una entrada más; `main: true` marca el principal y `defaultEnabled: true` los que vienen activados la primera vez (sueco y noruego).
 
 ## Estructura
 

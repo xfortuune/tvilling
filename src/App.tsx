@@ -1,13 +1,15 @@
 import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
-import { LANGUAGES, MAX_TEXT_LENGTH, type TargetLanguage } from './config/languages';
-import { cleanText, primeCache, translate, TranslateError, type Translations } from './lib/api';
+import { LANGUAGES, MAIN_LANGUAGE, MAX_TEXT_LENGTH, type TargetLanguage } from './config/languages';
+import { cleanText, getCached, primeCache, translate, TranslateError, type Translations } from './lib/api';
 import { addEntry, clearHistory, loadHistory, saveHistory, type HistoryEntry } from './lib/history';
-import { compareTexts, diffChars, pairs, similarity } from './lib/similarity';
+import { loadEnabled, saveEnabled, toggleLanguage } from './lib/settings';
+import { compareTexts, diffChars, similarity } from './lib/similarity';
 import { useVoices } from './lib/speech';
 import { CardSkeleton, LanguageCard } from './components/LanguageCard';
 import { SimilarityBar, SimilarityGauge, similarityColor } from './components/SimilarityGauge';
 import { WordBreakdown } from './components/WordBreakdown';
 import { History } from './components/History';
+import { Settings } from './components/Settings';
 
 type State =
   | { status: 'idle' }
@@ -15,15 +17,18 @@ type State =
   | { status: 'error'; text: string; message: string }
   | { status: 'done'; text: string; translations: Translations };
 
-const LANG_PAIRS = pairs(LANGUAGES);
-const pairLabel = ([a, b]: [TargetLanguage, TargetLanguage]) =>
-  `${a.name.split(' ')[0].toLowerCase()} – ${b.name.split(' ')[0].toLowerCase()}`;
+type Pair = [TargetLanguage, TargetLanguage];
+
+const shortName = (l: TargetLanguage) => l.name.split(' ')[0].toLowerCase();
+const pairLabel = ([a, b]: Pair) => `${shortName(a)} – ${shortName(b)}`;
+const listFormat = new Intl.ListFormat('es', { type: 'conjunction' });
 
 const EXAMPLES = ['hola', 'invierno', 'Me llamo Ana y vivo en el norte.'];
 
 export default function App() {
   const [input, setInput] = useState('');
   const [state, setState] = useState<State>({ status: 'idle' });
+  const [enabled, setEnabled] = useState<string[]>(loadEnabled);
   const [history, setHistory] = useState<HistoryEntry[]>(() => {
     const h = loadHistory();
     h.forEach((e) => primeCache(e.text, e.translations));
@@ -34,9 +39,17 @@ export default function App() {
   const abortRef = useRef<AbortController | null>(null);
   const inputRef = useRef<HTMLInputElement>(null);
 
-  useEffect(() => saveHistory(history), [history]);
+  // Idiomas activos (en el orden de la config) y pares "sueco – otro".
+  const active = useMemo(() => LANGUAGES.filter((l) => enabled.includes(l.code)), [enabled]);
+  const pairs = useMemo<Pair[]>(
+    () => active.filter((l) => l.code !== MAIN_LANGUAGE.code).map((l) => [MAIN_LANGUAGE, l]),
+    [active],
+  );
 
-  async function run(raw: string) {
+  useEffect(() => saveHistory(history), [history]);
+  useEffect(() => saveEnabled(enabled), [enabled]);
+
+  async function run(raw: string, codes: string[] = enabled) {
     const text = cleanText(raw);
     if (!text) {
       setState({ status: 'error', text: '', message: 'Escribe una palabra o frase para traducir.' });
@@ -50,20 +63,39 @@ export default function App() {
     abortRef.current?.abort();
     const ctrl = new AbortController();
     abortRef.current = ctrl;
-    setState({ status: 'loading', text });
+    // Si todo está en caché no se muestra el skeleton.
+    if (!getCached(text, codes)) setState({ status: 'loading', text });
     try {
-      const translations = await translate(text, ctrl.signal);
+      const translations = await translate(text, codes, ctrl.signal);
       if (ctrl.signal.aborted) return;
       setState({ status: 'done', text, translations });
-      const [a, b] = LANG_PAIRS[0] ?? [];
-      const sim = a && b ? similarity(translations[a.code], translations[b.code]) : 100;
-      setHistory((h) => addEntry(h, { text, translations, similarity: sim, at: Date.now() }));
+      const other = codes.find((c) => c !== MAIN_LANGUAGE.code);
+      const sim = other ? similarity(translations[MAIN_LANGUAGE.code], translations[other]) : 100;
+      setHistory((h) => {
+        // Conserva traducciones de idiomas que ahora están desactivados.
+        const prev = h.find((e) => e.text.toLowerCase() === text.toLowerCase());
+        return addEntry(h, {
+          text,
+          translations: { ...prev?.translations, ...translations },
+          similarity: sim,
+          at: Date.now(),
+        });
+      });
     } catch (e) {
       if ((e as Error).name === 'AbortError') return;
       const message =
         e instanceof TranslateError ? e.message : 'Algo ha fallado al traducir. Inténtalo de nuevo.';
       setState({ status: 'error', text, message });
     }
+  }
+
+  function onToggleLanguage(code: string) {
+    const next = toggleLanguage(enabled, code);
+    if (next === enabled) return;
+    setEnabled(next);
+    setPairIdx(0);
+    // Si hay un resultado en pantalla, se completa con el idioma nuevo (solo se pide el que falta).
+    if (state.status === 'done') run(state.text, next);
   }
 
   function onSubmit(e: FormEvent) {
@@ -77,7 +109,7 @@ export default function App() {
     window.scrollTo({ top: 0, behavior: 'smooth' });
   }
 
-  const pair = LANG_PAIRS[Math.min(pairIdx, LANG_PAIRS.length - 1)];
+  const pair = pairs[Math.min(pairIdx, pairs.length - 1)];
 
   const result = useMemo(() => {
     if (state.status !== 'done' || !pair) return null;
@@ -87,27 +119,28 @@ export default function App() {
     return {
       cmp: compareTexts(ta, tb),
       diff: diffChars(ta, tb),
-      all: LANG_PAIRS.map(([x, y]) => similarity(state.translations[x.code] ?? '', state.translations[y.code] ?? '')),
+      all: pairs.map(([x, y]) => similarity(state.translations[x.code] ?? '', state.translations[y.code] ?? '')),
     };
-  }, [state, pair]);
+  }, [state, pair, pairs]);
 
+  const cols = active.length === 4 ? 2 : Math.min(active.length, 3);
   const count = Array.from(input).length;
 
   return (
     <div className="app">
       <header className="masthead">
-        <h1 className="wordmark">
-          <svg viewBox="0 0 32 32" aria-hidden="true" className="logo">
-            <circle cx="12.5" cy="16" r="7.5" />
-            <circle cx="19.5" cy="16" r="7.5" />
-          </svg>
-          Tvilling
-        </h1>
+        <div className="masthead-row">
+          <h1 className="wordmark">
+            <svg viewBox="0 0 32 32" aria-hidden="true" className="logo">
+              <circle cx="12.5" cy="16" r="7.5" />
+              <circle cx="19.5" cy="16" r="7.5" />
+            </svg>
+            Tvilling
+          </h1>
+          <Settings enabled={enabled} onToggle={onToggleLanguage} />
+        </div>
         <p className="tagline">
-          Del español {new Intl.ListFormat('es', { type: 'conjunction' }).format(
-            LANGUAGES.map((l) => `al ${l.name.split(' ')[0].toLowerCase()}`),
-          )}, a la vez.
-          ¿Cuánto se parecen?
+          Del español {listFormat.format(active.map((l) => `al ${shortName(l)}`))}, a la vez. ¿Cuánto se parecen?
         </p>
       </header>
 
@@ -183,8 +216,8 @@ export default function App() {
               <span className="skeleton circle" />
               <span className="skeleton skeleton-line" />
             </div>
-            <div className="cards" style={{ ['--n' as string]: LANGUAGES.length }}>
-              {LANGUAGES.map((l) => (
+            <div className="cards" style={{ ['--cols' as string]: cols }}>
+              {active.map((l) => (
                 <CardSkeleton key={l.code} lang={l} />
               ))}
             </div>
@@ -201,9 +234,9 @@ export default function App() {
 
             <SimilarityGauge value={result.cmp.similarity} label={`Similitud ${pairLabel(pair)}`} />
 
-            {LANG_PAIRS.length > 1 && (
-              <ul className="pairs" aria-label="Similitud por pares">
-                {LANG_PAIRS.map((p, i) => (
+            {pairs.length > 1 && (
+              <ul className="pairs" aria-label="Similitud de cada idioma con el sueco">
+                {pairs.map((p, i) => (
                   <li key={pairLabel(p)}>
                     <button
                       type="button"
@@ -226,11 +259,12 @@ export default function App() {
               </ul>
             )}
 
-            <div className="cards" style={{ ['--n' as string]: LANGUAGES.length }}>
-              {LANGUAGES.map((l) => (
+            <div className="cards" style={{ ['--cols' as string]: cols }}>
+              {active.map((l) => (
                 <LanguageCard
                   key={l.code}
                   lang={l}
+                  main={l.code === MAIN_LANGUAGE.code}
                   text={state.translations[l.code] ?? ''}
                   segments={
                     l.code === pair[0].code ? result.diff.a : l.code === pair[1].code ? result.diff.b : undefined
