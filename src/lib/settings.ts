@@ -1,6 +1,6 @@
 import { LANGUAGES, MAIN_LANGUAGE, type TargetLanguage } from '../config/languages';
 
-const KEY = 'tvilling:languages:v1';
+const KEY = 'tvilling:languages:v2';
 
 export const DEFAULT_ENABLED = LANGUAGES.filter((l) => l.main || l.defaultEnabled).map((l) => l.code);
 

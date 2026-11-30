@@ -83,8 +83,7 @@ export default function App() {
       });
     } catch (e) {
       if ((e as Error).name === 'AbortError') return;
-      const message =
-        e instanceof TranslateError ? e.message : 'Algo ha fallado al traducir. Inténtalo de nuevo.';
+      const message = e instanceof TranslateError ? e.message : 'Algo ha fallado al traducir. Inténtalo de nuevo.';
       setState({ status: 'error', text, message });
     }
   }
@@ -124,6 +123,7 @@ export default function App() {
   }, [state, pair, pairs]);
 
   const cols = active.length === 4 ? 2 : Math.min(active.length, 3);
+  const rows = Math.ceil(active.length / cols);
   const count = Array.from(input).length;
 
   return (
@@ -137,7 +137,17 @@ export default function App() {
             </svg>
             Tvilling
           </h1>
-          <Settings enabled={enabled} onToggle={onToggleLanguage} />
+          <div className="header-actions">
+            <History
+              entries={history}
+              onPick={pick}
+              onClear={() => {
+                clearHistory();
+                setHistory([]);
+              }}
+            />
+            <Settings enabled={enabled} onToggle={onToggleLanguage} />
+          </div>
         </div>
         <p className="tagline">
           Del español {listFormat.format(active.map((l) => `al ${shortName(l)}`))}, a la vez. ¿Cuánto se parecen?
@@ -169,7 +179,7 @@ export default function App() {
           </button>
         </div>
         <div className="search-meta">
-          {state.status === 'idle' && history.length === 0 ? (
+          {state.status === 'idle' ? (
             <span className="examples">
               Prueba:{' '}
               {EXAMPLES.map((ex) => (
@@ -206,17 +216,32 @@ export default function App() {
           </div>
         )}
 
+        {state.status === 'idle' && (
+          <div className="empty" aria-hidden="true">
+            <div className="empty-flags">
+              {active.map((l) => (
+                <span key={l.code} className="flag">
+                  {l.flag}
+                </span>
+              ))}
+            </div>
+            <p>Escribe una palabra o frase en español y descubre cuánto se parece cada idioma al sueco.</p>
+          </div>
+        )}
+
         {state.status === 'loading' && (
           <section className="results">
-            <p className="source">
-              <span className="source-label">Español</span>
-              <span className="source-text">{state.text}</span>
-            </p>
-            <div className="gauge-skeleton" aria-hidden="true">
-              <span className="skeleton circle" />
-              <span className="skeleton skeleton-line" />
+            <div className="summary">
+              <p className="source">
+                <span className="source-label">Español</span>
+                <span className="source-text">{state.text}</span>
+              </p>
+              <div className="gauge-skeleton" aria-hidden="true">
+                <span className="skeleton circle" />
+                <span className="skeleton skeleton-line" />
+              </div>
             </div>
-            <div className="cards" style={{ ['--cols' as string]: cols }}>
+            <div className="cards" style={{ ['--cols' as string]: cols, ['--rows' as string]: rows }}>
               {active.map((l) => (
                 <CardSkeleton key={l.code} lang={l} />
               ))}
@@ -227,69 +252,64 @@ export default function App() {
 
         {state.status === 'done' && result && pair && (
           <section className="results is-ready">
-            <p className="source">
-              <span className="source-label">Español</span>
-              <span className="source-text">{state.text}</span>
-            </p>
+            <div className="summary">
+              <p className="source">
+                <span className="source-label">Español</span>
+                <span className="source-text">{state.text}</span>
+              </p>
 
-            <SimilarityGauge value={result.cmp.similarity} label={`Similitud ${pairLabel(pair)}`} />
+              <SimilarityGauge value={result.cmp.similarity} label={`Similitud ${pairLabel(pair)}`} />
 
-            {pairs.length > 1 && (
-              <ul className="pairs" aria-label="Similitud de cada idioma con el sueco">
-                {pairs.map((p, i) => (
-                  <li key={pairLabel(p)}>
-                    <button
-                      type="button"
-                      className={`pair${i === pairIdx ? ' active' : ''}`}
-                      aria-pressed={i === pairIdx}
-                      onClick={() => setPairIdx(i)}
-                    >
-                      <span className="pair-flags" aria-hidden="true">
-                        {p[0].flag}
-                        {p[1].flag}
-                      </span>
-                      <span className="pair-name">{pairLabel(p)}</span>
-                      <SimilarityBar value={result.all[i]} />
-                      <span className="num" style={{ color: similarityColor(result.all[i]) }}>
-                        {result.all[i]}%
-                      </span>
-                    </button>
-                  </li>
-                ))}
-              </ul>
-            )}
+              {pairs.length > 1 && (
+                <ul className="pairs" aria-label="Similitud de cada idioma con el sueco">
+                  {pairs.map((p, i) => (
+                    <li key={pairLabel(p)}>
+                      <button
+                        type="button"
+                        className={`pair${i === pairIdx ? ' active' : ''}`}
+                        aria-pressed={i === pairIdx}
+                        onClick={() => setPairIdx(i)}
+                      >
+                        <span className="pair-flags" aria-hidden="true">
+                          {p[0].flag}
+                          {p[1].flag}
+                        </span>
+                        <span className="pair-name">{pairLabel(p)}</span>
+                        <SimilarityBar value={result.all[i]} />
+                        <span className="num" style={{ color: similarityColor(result.all[i]) }}>
+                          {result.all[i]}%
+                        </span>
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              )}
 
-            <div className="cards" style={{ ['--cols' as string]: cols }}>
-              {active.map((l) => (
-                <LanguageCard
-                  key={l.code}
-                  lang={l}
-                  main={l.code === MAIN_LANGUAGE.code}
-                  text={state.translations[l.code] ?? ''}
-                  segments={
-                    l.code === pair[0].code ? result.diff.a : l.code === pair[1].code ? result.diff.b : undefined
-                  }
-                  voices={voices}
-                />
-              ))}
+              <p className="legend">
+                <mark className="diff">abc</mark> letras que cambian entre {pairLabel(pair).replace(' – ', ' y ')}
+              </p>
             </div>
 
-            <p className="legend">
-              <mark className="diff">abc</mark> letras que cambian entre {pairLabel(pair).replace(' – ', ' y ')}
-            </p>
+            <div className="stage">
+              <div className="cards" style={{ ['--cols' as string]: cols, ['--rows' as string]: rows }}>
+                {active.map((l) => (
+                  <LanguageCard
+                    key={l.code}
+                    lang={l}
+                    main={l.code === MAIN_LANGUAGE.code}
+                    text={state.translations[l.code] ?? ''}
+                    segments={
+                      l.code === pair[0].code ? result.diff.a : l.code === pair[1].code ? result.diff.b : undefined
+                    }
+                    voices={voices}
+                  />
+                ))}
+              </div>
 
-            {result.cmp.words.length > 0 && <WordBreakdown words={result.cmp.words} a={pair[0]} b={pair[1]} />}
+              {result.cmp.words.length > 0 && <WordBreakdown words={result.cmp.words} a={pair[0]} b={pair[1]} />}
+            </div>
           </section>
         )}
-
-        <History
-          entries={history}
-          onPick={pick}
-          onClear={() => {
-            clearHistory();
-            setHistory([]);
-          }}
-        />
       </main>
 
       <footer className="foot">

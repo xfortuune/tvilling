@@ -360,7 +360,7 @@ main {
 .pair {
   width: 100%;
   display: grid;
-  grid-template-columns: auto 1fr minmax(60px, 120px) 3.2em;
+  grid-template-columns: auto 1fr minmax(48px, 120px) 3.2em;
   align-items: center;
   gap: 10px;
   padding: 8px 12px;
@@ -376,6 +376,7 @@ main {
 .pair-name {
   font-size: 0.9rem;
   color: var(--ink-2);
+  white-space: nowrap;
 }
 .num {
   font-variant-numeric: tabular-nums;
@@ -437,11 +438,11 @@ main {
   gap: 12px;
 }
 
-.settings {
+.menu {
   position: relative;
 }
 
-.settings-btn {
+.menu-btn {
   width: 36px;
   height: 36px;
   display: grid;
@@ -452,13 +453,13 @@ main {
   color: var(--ink-3);
   transition: color 0.2s, background 0.2s, border-color 0.2s;
 }
-.settings-btn:hover,
-.settings-btn.is-open {
+.menu-btn:hover,
+.menu-btn.is-open {
   color: var(--accent);
   background: var(--surface);
   border-color: var(--line);
 }
-.settings-btn svg {
+.menu-btn svg {
   width: 19px;
   height: 19px;
   fill: none;
@@ -467,11 +468,11 @@ main {
   stroke-linejoin: round;
   transition: transform 0.4s ease;
 }
-.settings-btn.is-open svg {
+.menu-btn.is-open .icon-gear {
   transform: rotate(60deg);
 }
 
-.settings-panel {
+.menu-panel {
   position: absolute;
   top: calc(100% + 8px);
   right: 0;
@@ -485,7 +486,7 @@ main {
   animation: pop 0.18s cubic-bezier(0.2, 0.7, 0.2, 1) both;
   transform-origin: top right;
 }
-.settings-title {
+.menu-title {
   margin: 0 10px;
   font-size: 0.75rem;
   font-weight: 600;
@@ -493,7 +494,7 @@ main {
   text-transform: uppercase;
   color: var(--ink-3);
 }
-.settings-hint {
+.menu-hint {
   margin: 4px 10px 10px;
   font-size: 0.8rem;
   line-height: 1.4;
@@ -986,5 +987,308 @@ main {
   }
   .wordmark {
     font-size: 2rem;
+  }
+}
+
+/* ---------- Cabecera: historial + ajustes ---------- */
+
+.header-actions {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.menu-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  padding-right: 10px;
+  margin-bottom: 8px;
+}
+.menu-empty {
+  margin-bottom: 8px;
+}
+.history .menu-panel {
+  width: min(360px, calc(100vw - 32px));
+}
+.history .history-list {
+  max-height: min(60dvh, 460px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+.history .history-item {
+  margin: 0;
+  padding: 9px 10px;
+  box-sizing: border-box;
+}
+
+/* ---------- Estado inicial ---------- */
+
+.empty {
+  display: grid;
+  place-items: center;
+  align-content: center;
+  gap: 14px;
+  padding: 32px 16px;
+  text-align: center;
+  color: var(--ink-3);
+}
+.empty p {
+  margin: 0;
+  max-width: 34ch;
+}
+.empty-flags {
+  display: flex;
+  gap: 10px;
+  font-size: 1.9rem;
+  opacity: 0.85;
+}
+
+/* ---------- Resumen (medidor, pares, desglose) ---------- */
+
+.gauge {
+  --g: 188px;
+  width: var(--g);
+}
+.gauge svg,
+.gauge-center {
+  width: var(--g);
+  height: var(--g);
+}
+.skeleton.circle {
+  width: var(--g, 188px);
+  height: var(--g, 188px);
+  -webkit-mask: radial-gradient(circle closest-side, transparent 84%, #000 85%);
+  mask: radial-gradient(circle closest-side, transparent 84%, #000 85%);
+}
+
+/* En móvil el resumen no es una caja: sus piezas se ordenan alrededor de las tarjetas. */
+.summary {
+  display: contents;
+}
+.stage {
+  display: contents;
+}
+.summary > .legend {
+  order: 2;
+}
+.stage > .cards {
+  order: 1;
+}
+.stage > .panel {
+  order: 3;
+}
+
+.translation {
+  min-height: 0;
+}
+
+/* ---------- Escritorio: pantalla completa, sin scroll ---------- */
+
+@media (min-width: 900px) and (min-height: 560px) {
+  body {
+    overflow: hidden;
+  }
+
+  .app {
+    max-width: 1760px;
+    height: 100dvh;
+    min-height: 0;
+    padding: 22px 32px 12px;
+    display: grid;
+    grid-template-rows: auto auto minmax(0, 1fr) auto;
+    gap: 18px;
+  }
+
+  /* Logo · frase · botones en una sola fila */
+  .masthead {
+    padding-top: 0;
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    align-items: center;
+    column-gap: 20px;
+  }
+  .masthead-row {
+    display: contents;
+  }
+  .wordmark {
+    grid-column: 1;
+    grid-row: 1;
+  }
+  .tagline {
+    grid-column: 2;
+    grid-row: 1;
+    margin: 0;
+    max-width: none;
+    font-size: 0.95rem;
+  }
+  .header-actions {
+    grid-column: 3;
+    grid-row: 1;
+  }
+  .wordmark {
+    font-size: 1.75rem;
+  }
+
+  main {
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+  }
+
+  .empty {
+    flex: 1;
+    font-size: 1.05rem;
+  }
+  .empty-flags {
+    font-size: 2.6rem;
+  }
+
+  .results {
+    flex: 1;
+    min-height: 0;
+    display: grid;
+    grid-template-columns: minmax(330px, 380px) minmax(0, 1fr);
+    gap: 22px;
+  }
+
+  .stage {
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+  }
+  .stage > .cards {
+    flex: 1;
+  }
+
+  /* Desglose palabra a palabra: tira compacta de fichas bajo las tarjetas */
+  .stage > .panel {
+    flex-shrink: 0;
+    max-height: 28%;
+    overflow-y: auto;
+    padding: 10px 14px 12px;
+    scrollbar-width: thin;
+  }
+  .stage .panel-title {
+    margin-bottom: 8px;
+  }
+  .stage .words {
+    flex-direction: row;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+  .stage .words-head {
+    display: none;
+  }
+  .stage .words-row {
+    grid-template-columns: 1fr;
+    gap: 1px;
+    min-width: 84px;
+    padding: 5px 9px;
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    background: var(--bg);
+  }
+  .stage .words-row .word {
+    font-size: 0.92rem;
+    line-height: 1.3;
+  }
+  .stage .words-row .word + .word {
+    color: var(--ink-2);
+  }
+  .stage .words-pct {
+    margin-top: 5px;
+    grid-template-columns: 1fr auto;
+    font-size: 0.8rem;
+  }
+  .pair-name {
+    white-space: nowrap;
+  }
+
+  .summary {
+    min-height: 0;
+    overflow-y: auto;
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+    padding: 2px 6px 2px 2px;
+    scrollbar-width: thin;
+  }
+  .summary > .legend {
+    margin: 0;
+  }
+  .summary .source-text {
+    display: -webkit-box;
+    -webkit-line-clamp: 3;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+    font-size: 1.05rem;
+  }
+  .summary .panel {
+    padding: 14px 16px;
+  }
+  .gauge {
+    --g: clamp(124px, 21vh, 188px);
+  }
+  .gauge-number {
+    font-size: calc(var(--g) * 0.29);
+  }
+  .gauge-pct {
+    font-size: calc(var(--g) * 0.11);
+  }
+  .gauge-skeleton {
+    --g: clamp(124px, 21vh, 188px);
+  }
+  .pair {
+    grid-template-columns: auto 1fr minmax(50px, 90px) 3.2em;
+    padding: 7px 12px;
+  }
+  .words-row {
+    grid-template-columns: 1fr 1fr minmax(84px, 36%);
+    padding: 7px 0;
+  }
+
+  .cards {
+    min-height: 0;
+    height: 100%;
+    gap: 14px;
+    grid-template-columns: repeat(var(--cols, 2), minmax(0, 1fr));
+    grid-template-rows: repeat(var(--rows, 1), minmax(0, 1fr));
+  }
+  .card {
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+    padding: 16px 20px;
+    container-type: size;
+  }
+  .translation {
+    margin: auto 0;
+    padding: 6px 0;
+    overflow-y: auto;
+    /* El tamaño se adapta al ancho y alto de cada tarjeta */
+    font-size: clamp(1.2rem, min(8.5cqw, 22cqh), 3.8rem);
+    scrollbar-width: thin;
+  }
+  .translation.is-long {
+    font-size: clamp(0.8rem, min(4.2cqw, 9cqh), 1.9rem);
+    line-height: 1.38;
+  }
+  .card.is-loading {
+    justify-content: center;
+  }
+  .card.is-loading .card-head {
+    margin-bottom: auto;
+  }
+  .card.is-loading .skeleton-text.short {
+    margin-bottom: auto;
+  }
+
+  .foot {
+    margin: 0;
+    padding: 0;
   }
 }

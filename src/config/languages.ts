@@ -32,8 +32,8 @@ export const SOURCE_LANG = 'ES';
 export const LANGUAGES: readonly TargetLanguage[] = [
   { code: 'SV', name: 'Sueco', native: 'svenska', flag: '🇸🇪', voice: 'sv-SE', main: true, defaultEnabled: true },
   { code: 'NB', name: 'Noruego (bokmål)', native: 'norsk bokmål', flag: '🇳🇴', voice: 'nb-NO', defaultEnabled: true },
-  { code: 'DA', name: 'Danés', native: 'dansk', flag: '🇩🇰', voice: 'da-DK' },
-  { code: 'FI', name: 'Finlandés', native: 'suomi', flag: '🇫🇮', voice: 'fi-FI' },
+  { code: 'DA', name: 'Danés', native: 'dansk', flag: '🇩🇰', voice: 'da-DK', defaultEnabled: true },
+  { code: 'FI', name: 'Finlandés', native: 'suomi', flag: '🇫🇮', voice: 'fi-FI', defaultEnabled: true },
 ];
 
 /** El idioma principal (el primero marcado con `main`, o el primero de la lista). */

@@ -2,8 +2,8 @@ import { describe, expect, it } from 'vitest';
 import { DEFAULT_ENABLED, sanitizeEnabled, toggleLanguage } from './settings';
 
 describe('ajustes de idiomas', () => {
-  it('por defecto: sueco y noruego', () => {
-    expect(DEFAULT_ENABLED).toEqual(['SV', 'NB']);
+  it('por defecto: los cuatro idiomas', () => {
+    expect(DEFAULT_ENABLED).toEqual(['SV', 'NB', 'DA', 'FI']);
   });
 
   it('el sueco siempre está y se respeta el orden de la config', () => {
@@ -12,9 +12,9 @@ describe('ajustes de idiomas', () => {
   });
 
   it('valores corruptos o con un solo idioma → valores por defecto', () => {
-    expect(sanitizeEnabled(null)).toEqual(['SV', 'NB']);
-    expect(sanitizeEnabled('SV')).toEqual(['SV', 'NB']);
-    expect(sanitizeEnabled(['SV'])).toEqual(['SV', 'NB']);
+    expect(sanitizeEnabled(null)).toEqual(DEFAULT_ENABLED);
+    expect(sanitizeEnabled('SV')).toEqual(DEFAULT_ENABLED);
+    expect(sanitizeEnabled(['SV'])).toEqual(DEFAULT_ENABLED);
   });
 
   it('añadir y quitar idiomas', () => {

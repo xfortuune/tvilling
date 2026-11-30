@@ -47,7 +47,7 @@ Idiomas disponibles: **sueco** (principal), **noruego bokmål**, **danés** y **
 - Hace falta al menos un idioma además del sueco para poder comparar.
 - La caché guarda cada idioma por separado: si activas un idioma después de traducir, solo se pide a DeepL ese idioma.
 
-Los idiomas están en [`src/config/languages.ts`](src/config/languages.ts) (código DeepL, nombre, bandera y código de voz). Para añadir otro basta con una entrada más; `main: true` marca el principal y `defaultEnabled: true` los que vienen activados la primera vez (sueco y noruego).
+Los idiomas están en [`src/config/languages.ts`](src/config/languages.ts) (código DeepL, nombre, bandera y código de voz). Para añadir otro basta con una entrada más; `main: true` marca el principal y `defaultEnabled: true` los que vienen activados la primera vez (ahora los cuatro).
 
 ## Estructura
 
